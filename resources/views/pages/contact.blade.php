@@ -53,6 +53,9 @@
         @if(session('sent'))
             <p class="mt-4 text-sm text-emerald-600 text-center">Message sent. We will get back to you shortly.</p>
         @endif
+        @if ($errors->any())
+            <p class="mt-4 text-sm text-rose-500 text-center">{{ $errors->first() }}</p>
+        @endif
         <label class="block mt-6 text-sm">Name</label>
         <input class="input mt-2" name="name" placeholder="Your Name" required>
         <label class="block mt-4 text-sm">Phone</label>

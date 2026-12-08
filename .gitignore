@@ -32,3 +32,6 @@ source.pdf
 !/storage/framework/sessions/.gitignore
 !/storage/framework/views/.gitignore
 !/storage/logs/.gitignore
+
+/public/uploads
+/.opencode

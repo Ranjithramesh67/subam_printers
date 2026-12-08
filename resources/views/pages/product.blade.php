@@ -32,11 +32,16 @@
             <p class="mt-6 text-3xl font-semibold text-[#30b054]">₹ {{ number_format($product['price']) }} <span class="text-slate-400 line-through text-xl font-normal ml-2">₹ {{ number_format($product['price']) }}</span></p>
             <div class="mt-6 space-y-3 max-w-md">
                 <button type="button" data-drawer-open="customize-drawer" class="btn btn-navy w-full h-12">Upload Your Design</button>
-                <button type="button" data-drawer-open="customize-drawer" class="btn btn-ai w-full h-12">Design With AI <span class="text-base">✦</span></button>
-                <a href="{{ asset('images/products/visiting-cards.jpg') }}" download class="btn btn-green w-full h-12">
+                <a href="{{ route('design', ['slug' => $product['slug']]) }}" class="btn btn-ai w-full h-12">Design With AI <span class="text-base">✦</span></a>
+                <a href="{{ asset('templates/'.$product['slug'].'.pdf') }}" download class="btn btn-green w-full h-12">
                     <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v8M5 8l3 3 3-3M4 13h8"/></svg>
                     Download Template (PDF)
                 </a>
+                <form action="{{ route('wishlist.add') }}" method="post">
+                    @csrf
+                    <input type="hidden" name="slug" value="{{ $product['slug'] }}">
+                    <button type="submit" class="btn btn-outline w-full h-12">{{ $inWishlist ? 'Saved to Wishlist' : 'Add to Wishlist' }}</button>
+                </form>
             </div>
         </div>
     </div>
@@ -76,8 +81,28 @@
         <h2 class="text-xl font-semibold">Customize The Print</h2>
         <button type="button" data-drawer-close class="size-9 rounded-full hover:bg-slate-100 cursor-pointer">×</button>
     </div>
-    <form action="{{ route('product.cart', $product['slug']) }}" method="post" class="p-6 space-y-6">
+    <form action="{{ route('product.cart', $product['slug']) }}" method="post" enctype="multipart/form-data" class="p-6 space-y-6">
         @csrf
+        @if ($errors->any())
+            <div class="rounded-xl bg-rose-50 text-rose-600 text-sm px-4 py-3">{{ $errors->first() }}</div>
+        @endif
+        <div>
+            <p class="font-medium mb-3">Upload Your Design</p>
+            <label for="artwork" class="block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-[#f7f9fc] p-5 text-center hover:border-[#2c4470]/40 hover:bg-[#f0f4fb] transition">
+                <svg class="mx-auto text-[#2c4470]" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M15 20V6M10 11l5-5 5 5"/><path d="M5 20v3h20v-3"/></svg>
+                <span class="block mt-2 text-sm font-medium text-[#2c4470]">Click to upload artwork</span>
+                <span class="block mt-1 text-xs text-slate-500">JPG, PNG, PDF, AI, PSD, EPS or ZIP · max 20 MB</span>
+            </label>
+            <input type="file" id="artwork" name="artwork" accept=".jpg,.jpeg,.png,.pdf,.ai,.psd,.eps,.svg,.zip" class="sr-only">
+            <div id="artwork-preview" class="hidden mt-3 flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3">
+                <img id="artwork-thumb" class="hidden size-12 rounded-lg object-cover" alt="Artwork preview">
+                <div class="min-w-0">
+                    <p id="artwork-name" class="text-sm font-medium truncate text-slate-700"></p>
+                    <p id="artwork-note" class="text-xs text-emerald-600">Ready to upload</p>
+                </div>
+                <button type="button" id="artwork-clear" class="ml-auto text-xs text-rose-500 hover:underline cursor-pointer">Remove</button>
+            </div>
+        </div>
         <div>
             <p class="font-medium mb-3">Quantity</p>
             <div class="flex flex-wrap gap-2">
@@ -128,7 +153,7 @@
             <p class="text-2xl font-semibold">₹ 2,000</p>
             <p class="text-sm text-slate-500">Qty : 100</p>
         </div>
-        <button class="btn btn-navy w-full h-12">Place Order</button>
+        <button class="btn btn-navy w-full h-12">Add to Cart</button>
     </form>
 </aside>
 @endpush
@@ -147,5 +172,51 @@
         });
     }
     function cyclePhoto(step) { showPhoto(photoIndex + step); }
+
+    (function () {
+        var input = document.getElementById('artwork');
+        if (!input) return;
+        var preview = document.getElementById('artwork-preview');
+        var thumb = document.getElementById('artwork-thumb');
+        var nameEl = document.getElementById('artwork-name');
+        var note = document.getElementById('artwork-note');
+        var clear = document.getElementById('artwork-clear');
+        var maxBytes = 20 * 1024 * 1024;
+
+        function reset() {
+            input.value = '';
+            preview.classList.add('hidden');
+            thumb.classList.add('hidden');
+            thumb.removeAttribute('src');
+            nameEl.textContent = '';
+        }
+
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            if (!file) { reset(); return; }
+            preview.classList.remove('hidden');
+            nameEl.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)';
+            if (file.size > maxBytes) {
+                note.textContent = 'File too large — max 20 MB';
+                note.className = 'text-xs text-rose-500';
+            } else {
+                note.textContent = 'Ready to upload';
+                note.className = 'text-xs text-emerald-600';
+            }
+            if (file.type.indexOf('image/') === 0) {
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    thumb.src = e.target.result;
+                    thumb.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            } else {
+                thumb.classList.add('hidden');
+            }
+        });
+
+        clear.addEventListener('click', reset);
+    })();
+
 </script>
 @endpush

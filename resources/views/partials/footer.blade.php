@@ -1,7 +1,9 @@
 <footer class="mt-16 bg-[#042048] text-white">
     <div class="container-site grid gap-10 py-14 md:grid-cols-4">
         <div>
-            <img src="{{ asset('images/logo.png') }}" alt="Subam Printers" class="h-12 mb-6">
+            <span class="inline-flex items-center justify-center rounded-xl bg-white px-3 py-2 mb-6">
+                <img src="{{ asset('images/logo.png') }}" alt="Subam Printers" class="h-10 w-auto">
+            </span>
             <h3 class="font-semibold tracking-wide mb-3 text-[18px]">SUBAM PRINTERS</h3>
             <p class="text-sm text-[#9c9c9c] leading-7 max-w-xs">Quality printing solutions for businesses, institutions and individuals. From design to print, we help bring your ideas to life.</p>
             <p class="mt-7 text-[16px] font-semibold">Stay Updated</p>
@@ -12,6 +14,9 @@
                     <svg width="14" height="14" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M4 10l6-6M10 4H5M10 4v5"/></svg>
                 </button>
             </form>
+            @if(session('subscribed'))
+                <p class="mt-2 text-sm text-[#30b054]">Thanks for subscribing.</p>
+            @endif
         </div>
         <div>
             <h4 class="text-sm tracking-[0.16em] mb-5 font-semibold">SHOP</h4>

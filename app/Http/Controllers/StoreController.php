@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Cart;
 use App\Support\Catalog;
+use App\Support\Wishlist;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class StoreController extends Controller
 {
@@ -29,7 +33,7 @@ class StoreController extends Controller
         if ($sort === 'price') {
             usort($items, fn ($a, $b) => $a['price'] <=> $b['price']);
         } elseif ($sort === 'new') {
-            usort($items, fn ($a, $b) => ($b['is_new'] <=> $a['is_new']));
+            usort($items, fn ($a, $b) => $b['is_new'] <=> $a['is_new']);
         }
 
         return view('pages.shop', [
@@ -49,25 +53,182 @@ class StoreController extends Controller
         return view('pages.product', [
             'product' => $product,
             'related' => array_values(array_filter(Catalog::products(), fn ($p) => $p['slug'] !== $slug)),
+            'inWishlist' => Wishlist::has($slug),
         ]);
     }
 
     public function cart()
     {
-        return view('pages.cart', ['items' => $this->demoCart()]);
+        return view('pages.cart', [
+            'items' => Cart::lines(),
+            'totals' => Cart::totals(),
+        ]);
+    }
+
+    public function addToCart(Request $request, string $slug)
+    {
+        $product = Catalog::product($slug);
+        abort_unless($product, 404);
+
+        $request->validate([
+            'artwork' => ['nullable', 'file', 'extensions:jpg,jpeg,png,pdf,ai,psd,eps,svg,zip', 'max:20480'],
+            'logo' => ['nullable', 'file', 'image', 'max:10240'],
+        ]);
+
+        Cart::add($this->buildLine($product, $request));
+
+        return redirect()->route('cart')->with('cart_status', $product['name'].' added to your cart.');
+    }
+
+    public function cartUpdate(Request $request)
+    {
+        $data = $request->validate([
+            'index' => ['required', 'integer', 'min:0'],
+            'qty' => ['required', 'integer', 'min:1', 'max:9999'],
+        ]);
+
+        Cart::update($data['index'], $data['qty']);
+
+        return back()->with('cart_status', 'Cart updated.');
+    }
+
+    public function cartRemove(Request $request)
+    {
+        $data = $request->validate(['index' => ['required', 'integer', 'min:0']]);
+        $removed = Cart::remove($data['index']);
+
+        return back()->with('cart_status', $removed ? 'Item removed from cart.' : 'Item not found.');
+    }
+
+    public function cartWishlist(Request $request)
+    {
+        $data = $request->validate(['index' => ['required', 'integer', 'min:0']]);
+        $removed = Cart::remove($data['index']);
+        if ($removed) {
+            Wishlist::add($removed['slug']);
+        }
+
+        return back()->with('cart_status', $removed ? 'Moved to wishlist.' : 'Item not found.');
+    }
+
+    public function wishlist()
+    {
+        return view('pages.wishlist', [
+            'tab' => 'wishlist',
+            'items' => Wishlist::products(),
+        ]);
+    }
+
+    public function wishlistAdd(Request $request)
+    {
+        $data = $request->validate(['slug' => ['required', 'string']]);
+        if (Catalog::product($data['slug'])) {
+            Wishlist::add($data['slug']);
+        }
+
+        return back()->with('status', 'Added to your wishlist.');
+    }
+
+    public function wishlistRemove(Request $request)
+    {
+        $data = $request->validate(['slug' => ['required', 'string']]);
+        Wishlist::remove($data['slug']);
+
+        return back()->with('status', 'Removed from wishlist.');
+    }
+
+    public function wishlistCart(Request $request)
+    {
+        $data = $request->validate(['slug' => ['required', 'string']]);
+        $product = Catalog::product($data['slug']);
+        abort_unless($product, 404);
+
+        Cart::add($this->buildLine($product, new Request()));
+
+        return redirect()->route('cart')->with('cart_status', $product['name'].' added to your cart.');
     }
 
     public function checkout()
     {
+        if (Cart::count() === 0) {
+            return redirect()->route('cart')->with('cart_status', 'Your cart is empty. Add products before checkout.');
+        }
+
         return view('pages.checkout', [
-            'items' => $this->demoCart(),
-            'addresses' => $this->demoAddresses(),
+            'items' => Cart::lines(),
+            'totals' => Cart::totals(),
+            'addresses' => Session::get('addresses', $this->demoAddresses()),
         ]);
+    }
+
+    public function placeOrder(Request $request)
+    {
+        $lines = Cart::lines();
+        $totals = Cart::totals();
+
+        if (empty($lines)) {
+            return redirect()->route('cart')->withErrors(['cart' => 'Your cart is empty.']);
+        }
+
+        $request->validate([
+            'payment' => ['nullable', 'string', 'max:40'],
+            'address_index' => ['nullable', 'integer', 'min:0'],
+            'first_name' => ['nullable', 'string', 'max:60'],
+            'last_name' => ['nullable', 'string', 'max:60'],
+            'street' => ['nullable', 'string', 'max:120'],
+            'area' => ['nullable', 'string', 'max:120'],
+            'city' => ['nullable', 'string', 'max:60'],
+            'zip' => ['nullable', 'string', 'max:12'],
+            'mobile' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $addresses = Session::get('addresses', $this->demoAddresses());
+
+        if ($request->filled('first_name') && $request->filled('street')) {
+            $parts = array_filter([$request->input('street'), $request->input('area'), $request->input('city')]);
+            $line = implode(', ', $parts);
+            if ($request->filled('zip')) {
+                $line .= ' - '.$request->input('zip');
+            }
+            $new = [
+                'name' => trim($request->input('first_name').' '.$request->input('last_name')),
+                'mobile' => (string) $request->input('mobile'),
+                'address' => $line,
+                'selected' => true,
+            ];
+            array_unshift($addresses, $new);
+            foreach ($addresses as $i => $a) {
+                $addresses[$i]['selected'] = $i === 0;
+            }
+            Session::put('addresses', $addresses);
+        }
+
+        $selectedIndex = (int) $request->input('address_index', 0);
+        $address = $addresses[$selectedIndex] ?? ($addresses[0] ?? null);
+
+        $order = [
+            'id' => (string) random_int(100000, 999999),
+            'date' => now()->format('d M Y, h:i A'),
+            'total' => $totals['total'],
+            'payment' => $request->input('payment', 'UPI'),
+            'items' => $totals['units'],
+            'count' => $totals['count'],
+            'lines' => $lines,
+            'address' => $address,
+        ];
+
+        $orders = Session::get('orders', []);
+        array_unshift($orders, $order);
+        Session::put('orders', $orders);
+        Session::put('last_order', $order);
+        Cart::clear();
+
+        return redirect()->route('success');
     }
 
     public function success()
     {
-        return view('pages.success');
+        return view('pages.success', ['order' => Session::get('last_order')]);
     }
 
     public function login()
@@ -75,9 +236,35 @@ class StoreController extends Controller
         return view('pages.auth-login');
     }
 
+    public function loginAttempt(Request $request)
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
+
+        $name = Str::title(str_replace(['.', '_', '-'], ' ', explode('@', $data['email'])[0]));
+        Session::put('user', ['name' => $name, 'email' => $data['email']]);
+
+        return redirect()->route('account')->with('status', 'Welcome back, '.$name.'!');
+    }
+
     public function register()
     {
         return view('pages.auth-register');
+    }
+
+    public function registerAttempt(Request $request)
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $name = Str::title(str_replace(['.', '_', '-'], ' ', explode('@', $data['email'])[0]));
+        Session::put('user', ['name' => $name, 'email' => $data['email']]);
+
+        return redirect()->route('welcome')->with('status', 'Account created. Complete your profile.');
     }
 
     public function otp()
@@ -85,38 +272,86 @@ class StoreController extends Controller
         return view('pages.auth-otp');
     }
 
+    public function verify(Request $request)
+    {
+        if (! Session::has('user')) {
+            Session::put('user', ['name' => 'Arun Kumar', 'email' => 'arunkumar@gmail.com']);
+        }
+
+        return redirect()->route('welcome');
+    }
+
     public function welcomeProfile()
     {
-        return view('pages.auth-welcome');
+        return view('pages.auth-welcome', ['user' => Session::get('user')]);
+    }
+
+    public function welcomeSave(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'email' => ['nullable', 'email'],
+            'phone' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $user = Session::get('user', ['name' => 'Arun Kumar', 'email' => 'arunkumar@gmail.com']);
+        $user['name'] = $data['name'];
+        if (! empty($data['email'])) {
+            $user['email'] = $data['email'];
+        }
+        Session::put('user', $user);
+
+        return redirect()->route('account')->with('status', 'Profile saved.');
+    }
+
+    public function logout()
+    {
+        Session::forget('user');
+
+        return redirect()->route('home')->with('status', 'You have been logged out.');
     }
 
     public function account()
     {
         return view('pages.account', [
             'tab' => 'profile',
-            'addresses' => $this->demoAddresses(),
+            'user' => Session::get('user'),
+            'addresses' => Session::get('addresses', $this->demoAddresses()),
         ]);
     }
 
     public function orders()
     {
+        $display = [];
+        foreach (Session::get('orders', []) as $order) {
+            $first = $order['lines'][0] ?? null;
+            $display[] = [
+                'id' => $order['id'],
+                'name' => $first['name'] ?? 'Order',
+                'meta' => $first['meta'] ?? '',
+                'price' => $first['unit_price'] ?? 0,
+                'qty' => $order['items'] ?? 0,
+                'image' => $first['image'] ?? 'images/products/visiting-cards.jpg',
+                'status' => 'In Progress',
+            ];
+        }
+
         return view('pages.orders', [
             'tab' => 'orders',
-            'orders' => $this->demoOrders(),
-        ]);
-    }
-
-    public function wishlist()
-    {
-        return view('pages.wishlist', [
-            'tab' => 'wishlist',
-            'items' => array_slice(Catalog::products(), 0, 4),
+            'orders' => array_merge($display, $this->demoOrders()),
         ]);
     }
 
     public function password()
     {
         return view('pages.password', ['tab' => 'password']);
+    }
+
+    public function passwordSend(Request $request)
+    {
+        $request->validate(['email' => ['required', 'email']]);
+
+        return back()->with('password_link_sent', 'If an account exists for that email, a reset link is on its way.');
     }
 
     public function about()
@@ -184,21 +419,88 @@ class StoreController extends Controller
         return view('pages.contact');
     }
 
+    public function contactSend(Request $request)
+    {
+        $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'email' => ['required', 'email', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'message' => ['required', 'string', 'max:2000'],
+        ]);
+
+        return back()->with('sent', true)->withInput();
+    }
+
     public function quote()
     {
         return view('pages.quote');
     }
 
+    public function subscribe(Request $request)
+    {
+        $request->validate(['email' => ['required', 'email', 'max:120']]);
+
+        return back()->with('subscribed', true);
+    }
+
+    public function design(?string $slug = null)
+    {
+        $products = Catalog::products();
+        $slugs = array_column($products, 'slug');
+        $active = $slug && in_array($slug, $slugs, true) ? $slug : $products[0]['slug'];
+
+        return view('pages.design', [
+            'products' => $products,
+            'active' => $active,
+        ]);
+    }
+
+    public function designCart(Request $request)
+    {
+        $data = $request->validate([
+            'slug' => ['required', 'string'],
+            'headline' => ['nullable', 'string', 'max:80'],
+            'subline' => ['nullable', 'string', 'max:80'],
+            'contact' => ['nullable', 'string', 'max:80'],
+            'bg_color' => ['nullable', 'string', 'max:20'],
+            'text_color' => ['nullable', 'string', 'max:20'],
+            'accent_color' => ['nullable', 'string', 'max:20'],
+            'size' => ['nullable', 'string', 'max:40'],
+            'qty' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'design_data' => ['nullable', 'string', 'max:4000'],
+        ]);
+
+        $product = Catalog::product($data['slug']);
+        abort_unless($product, 404);
+
+        $line = $this->buildLine($product, $request);
+        $line['design'] = [
+            'headline' => (string) $request->input('headline'),
+            'subline' => (string) $request->input('subline'),
+            'contact' => (string) $request->input('contact'),
+            'bg_color' => (string) $request->input('bg_color'),
+            'text_color' => (string) $request->input('text_color'),
+            'accent_color' => (string) $request->input('accent_color'),
+            'data' => $request->input('design_data'),
+        ];
+        $line['options'] = 'Custom design'.($request->filled('size') ? ' · '.$request->input('size') : '');
+
+        Cart::add($line);
+
+        return redirect()->route('cart')->with('cart_status', 'Your custom design was added to your cart.');
+    }
+
     public function search(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
-        $products = Catalog::products();
 
-        if ($q !== '') {
-            $products = array_values(array_filter($products, function ($p) use ($q) {
-                return str_contains(strtolower($p['name'].' '.$p['title'].' '.$p['category_label']), strtolower($q));
-            }));
+        if ($q === '') {
+            return redirect()->route('shop')->with('cart_status', 'Type a product name to search.');
         }
+
+        $products = array_values(array_filter(Catalog::products(), function ($p) use ($q) {
+            return str_contains(strtolower($p['name'].' '.$p['title'].' '.$p['category_label']), strtolower($q));
+        }));
 
         return view('pages.shop', [
             'categories' => Catalog::categories(),
@@ -210,73 +512,66 @@ class StoreController extends Controller
         ]);
     }
 
-    public function addToCart(Request $request, string $slug)
+    private function buildLine(array $product, Request $request): array
     {
-        $product = Catalog::product($slug);
-        abort_unless($product, 404);
+        $options = array_filter([
+            $request->input('size'),
+            $request->input('paper'),
+            $request->input('gsm'),
+            $request->input('finish'),
+            $request->input('print'),
+        ]);
 
-        $cart = session('cart', $this->demoCart());
-        $cart[] = [
-            'slug' => $product['slug'],
-            'name' => $product['name'],
-            'image' => $product['image'],
-            'meta' => '90 × 54 mm · 300 GSM · Glossy',
-            'price' => $product['price'],
-            'qty' => (int) $request->input('qty', 100),
-            'count' => 1,
-        ];
-        session(['cart' => $cart]);
+        $design = null;
+        if ($request->filled('design_headline') || $request->filled('headline') || $request->filled('bg_color')) {
+            $design = [
+                'headline' => (string) $request->input('design_headline', $request->input('headline')),
+                'subline' => (string) $request->input('design_subline', $request->input('subline')),
+                'contact' => (string) $request->input('design_contact', $request->input('contact')),
+                'bg_color' => (string) $request->input('bg_color'),
+                'text_color' => (string) $request->input('text_color'),
+                'accent_color' => (string) $request->input('accent_color'),
+            ];
+        }
 
-        return redirect()->route('cart');
-    }
+        $artwork = null;
+        $artworkName = null;
+        foreach (['artwork', 'logo'] as $field) {
+            if ($request->hasFile($field) && $request->file($field)->isValid()) {
+                $file = $request->file($field);
+                $dir = public_path('uploads/artwork');
+                if (! is_dir($dir)) {
+                    @mkdir($dir, 0775, true);
+                }
+                $artworkName = $file->getClientOriginalName();
+                $name = uniqid($field.'_').'.'.strtolower($file->getClientOriginalExtension());
+                $file->move($dir, $name);
+                $artwork = 'uploads/artwork/'.$name;
+                break;
+            }
+        }
 
-    public function placeOrder()
-    {
-        return redirect()->route('success');
-    }
+        $meta = $product['options'] ?? ($product['spec']['size'] ?? 'Custom print');
 
-    public function subscribe(Request $request)
-    {
-        return back()->with('subscribed', true);
-    }
-
-    public function contactSend(Request $request)
-    {
-        return back()->with('sent', true);
-    }
-
-    private function demoCart(): array
-    {
-        $product = Catalog::product('premium-visiting-card');
+        $pieces = (int) $request->input('qty');
+        $unitPrice = (int) $product['price'];
+        if ($pieces > 0) {
+            $unitPrice = (int) round($product['price'] * $pieces / 100);
+        }
 
         return [
-            [
-                'slug' => $product['slug'],
-                'name' => 'Visiting Cards',
-                'image' => $product['image'],
-                'meta' => '90 × 54 mm · 300 GSM · Glossy',
-                'price' => 2000,
-                'qty' => 100,
-                'count' => 1,
-            ],
-            [
-                'slug' => $product['slug'],
-                'name' => 'Visiting Cards',
-                'image' => $product['image'],
-                'meta' => '90 × 54 mm · 300 GSM · Glossy',
-                'price' => 2000,
-                'qty' => 100,
-                'count' => 1,
-            ],
-            [
-                'slug' => $product['slug'],
-                'name' => 'Visiting Cards',
-                'image' => $product['image'],
-                'meta' => '90 × 54 mm · 300 GSM · Glossy',
-                'price' => 2000,
-                'qty' => 100,
-                'count' => 1,
-            ],
+            'slug' => $product['slug'],
+            'name' => $product['name'],
+            'title' => $product['title'] ?? $product['name'],
+            'image' => $product['image'],
+            'meta' => $meta,
+            'options' => $options ? implode(' · ', $options) : null,
+            'unit_price' => $unitPrice,
+            'qty' => 1,
+            'pieces' => $request->input('qty'),
+            'design' => $design,
+            'artwork' => $artwork,
+            'artwork_name' => $artworkName,
         ];
     }
 

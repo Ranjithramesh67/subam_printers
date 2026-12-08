@@ -12,9 +12,16 @@
     <div>
         <h2 class="text-xl font-semibold">Change Password</h2>
         <p class="text-sm text-slate-500">For Your Security , We’ll Send a Password reset link</p>
-        <form class="card p-6 mt-5 max-w-xl">
-            <label class="text-sm">Enter Email Address</label>
-            <input class="input mt-2" type="email" placeholder="Enter Email Address" required>
+        @if (session('password_link_sent'))
+            <div class="mt-5 rounded-2xl bg-emerald-50 text-emerald-700 text-sm px-4 py-3">{{ session('password_link_sent') }}</div>
+        @endif
+        <form action="{{ route('password.send') }}" method="post" class="card p-6 mt-5 max-w-xl">
+            @csrf
+            <label class="text-sm" for="email">Enter Email Address</label>
+            <input id="email" name="email" class="input mt-2" type="email" value="{{ old('email') }}" placeholder="Enter Email Address" required>
+            @error('email')
+                <p class="mt-2 text-sm text-rose-500">{{ $message }}</p>
+            @enderror
             <button class="btn btn-navy h-11 px-6 mt-5">Send Link</button>
         </form>
     </div>

@@ -303,8 +303,8 @@ class Catalog
             ['tag' => 'Foil Finishing', 'name' => 'Gold Foil Thermal Lamination', 'text' => 'Premium metallic foil effects for elegant and attractive printed materials.', 'image' => 'images/machines/foil.jpg'],
             ['tag' => 'Die Punching', 'name' => 'Auto Die Punch', 'text' => 'Accurate punching for professional product finishing.', 'image' => 'images/machines/punch.jpg'],
             ['tag' => 'Thermal Finishing', 'name' => 'Thermal Lamination Machine', 'text' => 'Smooth lamination for enhanced print protection.', 'image' => 'images/machines/laminator.jpg'],
-            ['tag' => 'Digital Embellishing', 'name' => 'MGI AccurioShine 3600', 'text' => 'Premium digital effects for attractive print enhancement.', 'image' => 'images/machines/uv.jpg'],
-            ['tag' => 'Die-Cutting', 'name' => 'Die Punch', 'text' => 'Accurate punching for professional product finishing.', 'image' => 'images/machines/punch.jpg'],
+            ['tag' => 'Digital Embellishing', 'name' => 'MGI AccurioShine 3600', 'text' => 'Premium digital effects for attractive print enhancement.', 'image' => 'images/machines/mgi.jpg'],
+            ['tag' => 'Die-Cutting', 'name' => 'Die Punch', 'text' => 'Accurate punching for professional product finishing.', 'image' => 'images/machines/die-punch.jpg'],
         ];
     }
 
@@ -316,7 +316,7 @@ class Catalog
             ['name' => 'Spot UV', 'image' => 'images/finishes/spot-uv.jpg'],
             ['name' => 'Gold foiling', 'image' => 'images/finishes/gold-foil.jpg'],
             ['name' => '3D Finishing', 'image' => 'images/finishes/emboss.jpg'],
-            ['name' => 'Embossed UV', 'image' => 'images/finishes/emboss.jpg'],
+            ['name' => 'Embossed UV', 'image' => 'images/finishes/emboss-uv.jpg'],
             ['name' => 'Glitter lamination', 'image' => 'images/finishes/glitter.jpg'],
         ];
     }
@@ -354,12 +354,12 @@ class Catalog
     public static function reasons(): array
     {
         return [
-            ['title' => 'Configure exactly what you need', 'text' => 'Every option is selectable online, with the price updating as you choose.'],
-            ['title' => 'Proof before print', 'text' => 'Approve your design, ask for corrections and re-upload before printing begins.'],
-            ['title' => 'GST invoices', 'text' => 'Download your invoice from your account for every order.'],
-            ['title' => 'Track every stage', 'text' => 'See production, dispatch and delivery status in one place.'],
-            ['title' => 'Built for business orders', 'text' => 'Request bulk quotes and repeat earlier orders in a few clicks.'],
-            ['title' => 'Secure online payment', 'text' => 'Pay through trusted payment gateways at checkout.'],
+            ['title' => 'Configure exactly what you need', 'text' => 'Every option is selectable online, with the price updating as you choose.', 'icon' => 'images/features/configure.png'],
+            ['title' => 'Proof before print', 'text' => 'Approve your design, ask for corrections and re-upload before printing begins.', 'icon' => 'images/features/proof.png'],
+            ['title' => 'GST invoices', 'text' => 'Download your invoice from your account for every order.', 'icon' => 'images/features/gst.png'],
+            ['title' => 'Track every stage', 'text' => 'See production, dispatch and delivery status in one place.', 'icon' => 'images/features/track.png'],
+            ['title' => 'Built for business orders', 'text' => 'Request bulk quotes and repeat earlier orders in a few clicks.', 'icon' => 'images/features/business.png'],
+            ['title' => 'Secure online payment', 'text' => 'Pay through trusted payment gateways at checkout.', 'icon' => 'images/features/secure.png'],
         ];
     }
 

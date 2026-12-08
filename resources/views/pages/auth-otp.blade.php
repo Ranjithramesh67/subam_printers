@@ -16,12 +16,13 @@
                 <img src="{{ asset('images/auth/factory.jpg') }}" class="absolute inset-0 w-full h-full object-cover" alt="">
                 <div class="auth-wave"></div>
             </div>
-            <form action="{{ route('welcome') }}" method="get" class="p-8 md:p-10">
+            <form action="{{ route('verify') }}" method="post" class="p-8 md:p-10">
+                @csrf
                 <h1 class="font-serif text-3xl text-[#2c4470] text-center">OTP Verification</h1>
                 <p class="text-center text-sm text-slate-500 mt-3">We have sent a 6-digit verification code to your registered email</p>
                 <div class="flex justify-center gap-2 mt-8">
                     @foreach (range(1,6) as $n)
-                        <input class="size-11 text-center rounded-xl border border-slate-200 text-lg" maxlength="1" inputmode="numeric">
+                        <input class="size-11 text-center rounded-xl border border-slate-200 text-lg" name="otp[]" maxlength="1" inputmode="numeric" aria-label="Digit {{ $n }}">
                     @endforeach
                 </div>
                 <p class="text-center text-sm mt-5 text-slate-500">Didn't receive the code? <a href="{{ route('otp') }}" class="text-[#2c4470] font-medium">Resend OTP</a></p>

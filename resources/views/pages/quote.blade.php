@@ -22,16 +22,22 @@
     <form action="{{ route('contact.send') }}" method="post" class="card p-6 md:p-8">
         @csrf
         <h2 class="font-serif text-2xl">Request a quote</h2>
+        @if(session('sent'))
+            <p class="mt-4 text-sm text-emerald-600">Request received. Our team will send your quote shortly.</p>
+        @endif
+        @if ($errors->any())
+            <p class="mt-4 text-sm text-rose-500">{{ $errors->first() }}</p>
+        @endif
         <label class="block mt-5 text-sm">Name</label>
-        <input class="input mt-2" name="name" required>
+        <input class="input mt-2" name="name" value="{{ old('name') }}" required>
         <label class="block mt-4 text-sm">Email</label>
-        <input class="input mt-2" type="email" name="email" required>
+        <input class="input mt-2" type="email" name="email" value="{{ old('email') }}" required>
         <label class="block mt-4 text-sm">Phone</label>
-        <input class="input mt-2" name="phone" required>
+        <input class="input mt-2" name="phone" value="{{ old('phone') }}" required>
         <label class="block mt-4 text-sm">Product / Quantity</label>
-        <input class="input mt-2" name="product" placeholder="Visiting cards, 5000 pcs">
+        <input class="input mt-2" name="product" value="{{ old('product') }}" placeholder="Visiting cards, 5000 pcs">
         <label class="block mt-4 text-sm">Requirements</label>
-        <textarea class="input mt-2 min-h-28" name="message" placeholder="Size, paper, finish, timeline"></textarea>
+        <textarea class="input mt-2 min-h-28" name="message" placeholder="Size, paper, finish, timeline" required>{{ old('message') }}</textarea>
         <button class="btn btn-green w-full h-12 mt-6">Submit request</button>
     </form>
 </section>

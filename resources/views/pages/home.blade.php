@@ -68,8 +68,8 @@
         <div class="grid md:grid-cols-3 gap-6 mt-12 text-left">
             @foreach ($reasons as $reason)
                 <article class="card p-7">
-                    <div class="size-12 rounded-2xl bg-emerald-50 text-[#30b054] grid place-items-center mb-4">
-                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="M7 11.5l2.2 2.2L15 8.8"/></svg>
+                    <div class="size-12 rounded-2xl bg-[#30b054] grid place-items-center mb-4 p-2">
+                        <img src="{{ asset($reason['icon']) }}" alt="" class="size-full object-contain">
                     </div>
                     <h3 class="text-lg font-semibold">{{ $reason['title'] }}</h3>
                     <p class="mt-2 text-sm text-slate-500 leading-6">{{ $reason['text'] }}</p>
@@ -149,12 +149,13 @@
         <p class="mt-4 max-w-xl text-white/80">Pick the size, paper, finish and quantity, watch your price update live, then upload your artwork. We proof it, print it and deliver it.</p>
         <div class="grid md:grid-cols-2 gap-4 mt-10 max-w-3xl">
             @foreach ([
-                ['Digital printing', 'Short runs and quick turnarounds with consistent colour.'],
-                ['Packaging & finishing', 'Boxes, labels, lamination, UV and foil to complete the job.'],
-                ['Large-run printing', 'Cost-effective volumes for business and trade orders.'],
-                ['Design support', 'Use our working files, or create with Canva, ChatGPT or Gemini & upload.'],
+                ['Digital printing', 'Short runs and quick turnarounds with consistent colour.', 'images/services/digital.png'],
+                ['Packaging & finishing', 'Boxes, labels, lamination, UV and foil to complete the job.', 'images/services/packaging.png'],
+                ['Large-run printing', 'Cost-effective volumes for business and trade orders.', 'images/services/large-run.png'],
+                ['Design support', 'Use our working files, or create with Canva, ChatGPT or Gemini & upload.', 'images/services/design.png'],
             ] as $svc)
                 <div class="rounded-2xl bg-white/10 backdrop-blur p-5 border border-white/15">
+                    <img src="{{ asset($svc[2]) }}" alt="" class="size-10 mb-3 object-contain">
                     <h3 class="font-semibold">{{ $svc[0] }}</h3>
                     <p class="text-sm text-white/75 mt-1">{{ $svc[1] }}</p>
                 </div>

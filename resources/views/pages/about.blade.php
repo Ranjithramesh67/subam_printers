@@ -72,12 +72,15 @@
     <p class="text-slate-500 mt-3 max-w-2xl mx-auto">Our values guide everything we do, from the quality we deliver to the relationships we build with our customers.</p>
     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10 text-left">
         @foreach ([
-            ['Quality', 'Consistent and reliable print output.'],
-            ['Customer Focus', 'Understanding and meeting your needs.'],
-            ['Innovation', 'Adopting new technology and creative ideas.'],
-            ['Trust', 'Building long term relationships.'],
+            ['Quality', 'Consistent and reliable print output.', 'images/values/quality.png'],
+            ['Customer Focus', 'Understanding and meeting your needs.', 'images/values/customer-focus.png'],
+            ['Innovation', 'Adopting new technology and creative ideas.', 'images/values/innovation.png'],
+            ['Trust', 'Building long term relationships.', 'images/values/trust.png'],
         ] as $value)
             <article class="card p-5">
+                <div class="size-12 rounded-2xl bg-[#30b054] grid place-items-center mb-3 p-2">
+                    <img src="{{ asset($value[2]) }}" alt="" class="size-full object-contain">
+                </div>
                 <h3 class="font-semibold">{{ $value[0] }}</h3>
                 <p class="text-sm text-slate-500 mt-2">{{ $value[1] }}</p>
             </article>

@@ -16,14 +16,18 @@
                 <img src="{{ asset('images/auth/factory.jpg') }}" class="absolute inset-0 w-full h-full object-cover" alt="">
                 <div class="auth-wave"></div>
             </div>
-            <form action="{{ route('otp') }}" method="get" class="p-8 md:p-10">
+            <form action="{{ route('register.attempt') }}" method="post" class="p-8 md:p-10">
+                @csrf
                 <h1 class="font-serif text-3xl text-[#2c4470] text-center">Sign Up</h1>
+                @if ($errors->any())
+                    <p class="mt-4 text-sm text-rose-500 text-center">{{ $errors->first() }}</p>
+                @endif
                 <label class="block mt-8 text-sm">Email Address</label>
-                <input class="input mt-2" type="email" placeholder="Enter Your Email" required>
+                <input class="input mt-2" type="email" name="email" value="{{ old('email') }}" placeholder="Enter Your Email" required>
                 <label class="block mt-5 text-sm">Password</label>
-                <input class="input mt-2" type="password" placeholder="Enter Your Password" required>
+                <input class="input mt-2" type="password" name="password" placeholder="Enter Your Password" required>
                 <label class="block mt-5 text-sm">Confirm Password</label>
-                <input class="input mt-2" type="password" placeholder="Re - Enter Your Password" required>
+                <input class="input mt-2" type="password" name="password_confirmation" placeholder="Re - Enter Your Password" required>
                 <button class="btn btn-navy w-full h-12 mt-6">Sign Up</button>
                 <p class="text-center text-sm mt-4 text-slate-500">Already have an account? <a href="{{ route('login') }}" class="text-[#2c4470] font-medium">Log In</a></p>
             </form>
