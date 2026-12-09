@@ -35,3 +35,5 @@ source.pdf
 
 /public/uploads
 /.opencode
+
+public/*.zip
